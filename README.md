@@ -1,47 +1,54 @@
 # Sketch to Icon Composer
 
-A Sketch plugin for Apple's [Icon Composer](https://developer.apple.com/icon-composer/).
-Select an icon frame and copy each of its top-level layers to the clipboard as
-separate SVG files — ready to drop into Icon Composer as individual layers.
+Copy your icon's layers from Sketch and paste them into Apple's
+[Icon Composer](https://developer.apple.com/icon-composer/), already in position
+and in the right order. No exporting layers one by one, and no realigning.
 
-Icon Composer treats one SVG file as one layer, so building a layered Liquid
-Glass icon normally means exporting every layer by hand. This plugin does it
-in one command.
+## Install
 
-## Features
+Requires Sketch 2026.1 or later. Layer order is matched to Icon Composer 27.
 
-- **No realignment needed** — every SVG is exported at the full bounds of the
-  selected frame, so all layers drop right into position in Icon Composer.
-- **Keeps your layer order** — files are named `0_Name.svg`, `1_Name.svg`, …
-  (0 = backmost), so the stack matches Sketch once Icon Composer 27 imports
-  them.
-- Hidden layers, slices, and hotspots are skipped, and the frame's background
-  color is not included.
+1. Download `SketchToIconComposer.sketchplugin.zip` from the
+   [latest release](https://github.com/yoshi2ys/sketch-to-icon-composer/releases/latest).
+2. Unzip it and double-click `SketchToIconComposer.sketchplugin`.
 
-## Installation
+## Use
 
-Download this repository and double-click `SketchToIconComposer.sketchplugin`.
+1. In Sketch, select your icon's frame. If your icon contains other frames,
+   select the outermost one.
+2. Choose **Plugins → Copy for Icon Composer**, then pick the size that matches
+   your frame:
 
-## Usage
+   | Your frame | Choose |
+   | --- | --- |
+   | 1024 × 1024 | **Copy Layers @1x** |
+   | 512 × 512 (such as Sketch's iOS icon template) | **Copy Layers @2x** |
 
-1. In Sketch, select your icon frame (1024×1024 recommended) — selecting a
-   layer inside the frame works too.
-2. Run **Plugins → Copy Layers as SVGs for Icon Composer**.
-3. Paste into Icon Composer — or paste into a Finder folder and drag the
-   files in.
+3. Paste into Icon Composer.
 
-## Releasing (maintainers)
+For Apple Watch icons, use @1x with a 1088 × 1088 frame or @2x with a
+544 × 544 frame.
 
-Auto-update is wired through Sketch's [appcast](https://developer.sketch.com/plugins/update-a-plugin):
-the `appcast` URL in `manifest.json` points at the `appcast.json` attached to the
-latest GitHub Release, so installed copies are notified of new versions.
+## Prepare your layers
 
-To ship a release:
+- **Group what belongs together.** Each top-level layer or group in the frame
+  becomes one layer in Icon Composer.
+- **Hide what you don't need.** Hidden layers aren't copied.
+- **Set the background in Icon Composer.** The frame's own background, border,
+  effects, and rounded corners aren't copied. Icon Composer adds the icon shape
+  for you.
 
-1. Bump `version` (and `bundleVersion`) in `manifest.json`.
-2. Tag the matching version and push it:
-   ```sh
-   git tag v0.2.0 && git push origin v0.2.0   # tag must equal manifest "version"
-   ```
-3. The **Release** GitHub Action zips the plugin, creates the Release, and
-   publishes a generated `appcast.json` — no manual editing needed.
+## Use PNG for specific layers
+
+Layers are copied as SVG, so they stay sharp at any size. If a layer doesn't
+look right as SVG, add a PNG export preset to it in Sketch, and the plugin will
+copy that layer as PNG. You don't need to change the preset's size.
+
+Add the preset to a top-level layer or group. Presets on layers inside a group
+have no effect.
+
+If a layer has both PNG and SVG presets, it's copied as SVG.
+
+---
+
+This is an unofficial plugin and isn't affiliated with Apple or Sketch.

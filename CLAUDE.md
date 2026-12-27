@@ -4,35 +4,48 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A raw Sketch plugin (`.sketchplugin` bundle, no skpm / no build step) that exports each top-level layer of a selected icon frame as a **full-frame** SVG and copies the files to the clipboard, ready to drop into Apple's [Icon Composer](https://developer.apple.com/icon-composer/) as individual Liquid Glass layers.
+A raw Sketch plugin (`.sketchplugin` bundle, no skpm, no build step) that exports each top-level layer of a selected icon frame as a **full-frame** SVG (or PNG, per layer) and copies the files to the clipboard, ready to paste into Apple's [Icon Composer](https://developer.apple.com/icon-composer/) as individual layers.
 
-The entire plugin is two files:
-- `SketchToIconComposer.sketchplugin/Contents/Sketch/manifest.json` — command + menu wiring.
-- `SketchToIconComposer.sketchplugin/Contents/Sketch/command.js` — all logic, entry point `onRun`.
+Under `SketchToIconComposer.sketchplugin/Contents/Sketch/`:
+- `manifest.json`: commands and the *Copy for Icon Composer* submenu.
+- `command.js`: all logic. Entry points are `onRun` (*Copy Layers @1x*) and `onRun2x` (*Copy Layers @2x*).
 
-## Commands
+Command `identifier`s stay fixed even when the menu names change.
 
-There is no compiler or test runner. Verify edits with:
+## Verifying changes
+
+There is no compiler or test suite.
 
 ```sh
-node --check SketchToIconComposer.sketchplugin/Contents/Sketch/command.js   # JS syntax
-python3 -m json.tool SketchToIconComposer.sketchplugin/Contents/Sketch/manifest.json   # manifest validity
+node --check SketchToIconComposer.sketchplugin/Contents/Sketch/command.js
+python3 -m json.tool SketchToIconComposer.sketchplugin/Contents/Sketch/manifest.json
 ```
 
-The plugin is installed via a symlink (already present) at
-`~/Library/Application Support/com.bohemiancoding.sketch3/Plugins/SketchToIconComposer.sketchplugin`,
-so saved edits are picked up on the next Sketch run — no reinstall needed.
+- **Export behavior** can be checked through the Sketch MCP server (`run_code`): build layers without adding them to a document, call `sketch.export` into a temporary directory, and inspect the files.
+- **The full command** (menu, clipboard, import into Icon Composer) needs a person. Ask Yoshi to run it, and don't claim it is verified from the checks above.
+- **Sketch runs its installed copy**, in `~/Library/Application Support/com.bohemiancoding.sketch3/Plugins/`. Double-clicking the bundle installs a copy that does not follow edits in this repository, so compare it with `diff -r` before asking for a test, and reinstall if it differs.
 
-**Behavioral testing cannot be automated.** The command only runs inside Sketch's UI (Plugins → *Copy Layers as SVGs for Icon Composer*) against a live document. Ask Yoshi to run it and check the result in Icon Composer; don't claim runtime behavior is verified from a syntax check alone.
+## Constraints
 
-## Architecture / non-obvious constraints
+**Runtime is CocoaScript, not Node.** `command.js` mixes the Sketch JS API with bridged Objective-C calls (`NSFileManager`, `NSPasteboard`, `NSString`, `nil`). Node APIs such as `fs` are unavailable, and `disableCocoaScriptPreprocessor: true` rules out `@import` and macros. Match the existing `var`/`function` style.
 
-**Runtime is CocoaScript, not Node.** `command.js` runs in Sketch's JS bridge: it mixes the Sketch JS API (`require('sketch')`, `require('sketch/ui')`) with raw Objective-C bridged calls (`NSFileManager`, `NSURL`, `NSPasteboard`, `NSTemporaryDirectory`, `nil`). `manifest.json` sets `disableCocoaScriptPreprocessor: true`, so there is no `@import`/macro preprocessing — write plain CommonJS-style ES5. Node-only APIs (`fs`, `require('path')`, etc.) are unavailable; `node --check` validates syntax only, never behavior.
+**Full-frame export** (`exportChildrenAtFullFrame`): put one duplicate of the frame on an export canvas, hide all children, then reveal one child at a time and export **the canvas**, not the child. Every file covers the same bounds, so layers keep their positions in Icon Composer. Filter the children *before* hiding them, because `isExportableChild` reads `layer.hidden`. Keep the `finally` that removes the duplicate and the canvas.
 
-**The full-frame export trick** (`exportChildrenAsFullFrameSVGs`) is the heart of the plugin and the reason layers drop into Icon Composer without realignment: duplicate the frame once, disable its background, hide *all* children, then reveal exactly one child at a time and export **the duplicate frame itself** (not the child). Because the duplicate's bounds never change, every SVG shares one `viewBox` = the frame bounds, so each layer keeps its absolute position. A `try/finally` guarantees the duplicate is removed even on error. Operate on children of the *duplicate* tree by identity (the filtered `dup.layers` array), never by index carried over from the original.
+**Export canvas** (`placeOnExportCanvas`): Sketch exports a rect larger than the frame when the frame's position is fractional, unclipped content overflows, or the frame has a shadow. The canvas is an unstyled frame at whole coordinates that clips to a plain rectangle, and the duplicate's own fills, borders, and effects are cleared. Don't reset the duplicate's corner radii: layers with concentric corners derive theirs from it.
 
-**Filename ordering is a contract with Icon Composer.** Files are named `<n>_<LayerName>.svg` with a zero-padded numeric prefix where **0 = backmost**. Icon Composer 27 puts the first file at the bottom of the stack, so this prefix is what makes the imported stack match Sketch's stacking order. `dup.layers` is already back-to-front, so it is used as is; the clipboard receives the files in the same order. Don't change the prefix scheme without re-checking Icon Composer's import order.
+**@2x**: `sketch.export` ignores `scales` for SVG, so `scaleSVGFile` multiplies the root `width` and `height` and leaves the `viewBox` alone. PNG uses `scales`.
 
-**Frame detection** (`isFrameLike` / `resolveTargetFrame`): the Sketch JS API (as of 2026.1) has no `Frame` type — a top-level Frame is an `Artboard`, a nested Frame is a `Group` with `isFrame === true`, and a Graphic is a `Group` with `isGraphicFrame === true` (treated as content, not a target). `resolveTargetFrame` walks up `parent` from each selected layer so selecting a layer *inside* a frame also works.
+**Filenames**: pass `filename` with its extension. Sketch strips whatever follows the last dot, which would cut a layer name such as `v1.5`.
 
-**Exclusions:** `isExportableChild` skips hidden layers, `Slice`, and `HotSpot` (export metadata, not artwork); the frame's background color is excluded from every export. Filter children *before* the hide-all pass, since the filter reads `layer.hidden`.
+**Format per layer** (`exportFormatFor`): SVG by default; PNG when the layer's export presets include PNG and not SVG. Preset sizes are ignored so that every file has the same output size.
+
+**Filename order is a contract with Icon Composer.** Files are named `<n>_<LayerName>` with a zero-padded prefix where **0 = backmost**, matching `dup.layers` and the clipboard order. Icon Composer 27 puts the first file at the bottom of the stack. Don't change the scheme without checking its import order again.
+
+**Frame detection** (`isFrameLike`): the Sketch JS API has no `Frame` type. A top-level Frame is an `Artboard`, a nested Frame is a `Group` with `isFrame === true`, and a Graphic is a `Group` with `isGraphicFrame === true` (content, not a target).
+
+## Releasing
+
+1. Bump `version` and `bundleVersion` in `manifest.json`.
+2. Push a `v<version>` tag. It must equal the manifest `version`, or the Release workflow fails.
+
+The workflow zips the plugin and publishes a GitHub Release with the `appcast.json` that Sketch uses for updates.

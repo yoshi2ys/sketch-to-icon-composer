@@ -1,25 +1,31 @@
 {
   "name": "Sketch to Icon Composer",
   "identifier": "dev.yoshi.sketch-to-icon-composer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "icon": "icon.png",
-  "description": "Copies each top-level layer of the selected frame to the clipboard as full-frame SVG files, ready to drop into Apple's Icon Composer.",
+  "description": "Copies each top-level layer of the selected frame to the clipboard as full-frame SVG or PNG files, ready to drop into Apple's Icon Composer.",
   "author": "yoshi2ys",
   "homepage": "https://github.com/yoshi2ys/sketch-to-icon-composer",
   "appcast": "https://github.com/yoshi2ys/sketch-to-icon-composer/releases/latest/download/appcast.json",
   "compatibleVersion": "2026.1",
-  "bundleVersion": 2,
+  "bundleVersion": 3,
   "disableCocoaScriptPreprocessor": true,
   "commands": [
     {
-      "name": "Copy Layers as SVGs for Icon Composer",
+      "name": "Copy Layers @1x",
       "identifier": "copy-layers-as-svgs",
       "script": "command.js",
       "handler": "onRun"
+    },
+    {
+      "name": "Copy Layers @2x",
+      "identifier": "copy-layers-as-svgs-2x",
+      "script": "command.js",
+      "handler": "onRun2x"
     }
   ],
   "menu": {
-    "isRoot": true,
-    "items": ["copy-layers-as-svgs"]
+    "title": "Copy for Icon Composer",
+    "items": ["copy-layers-as-svgs", "copy-layers-as-svgs-2x"]
   }
 }
